@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>カード描画プレビュー</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;padding:16px;background:#0b5d3b;color:#fff;font-family:sans-serif}
+h2{margin:20px 0 8px;font-size:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row svg{width:120px;height:auto;display:block}
+.big svg{width:250px}
+</style></head><body>
+<h1>カード描画プレビュー（全53枚）</h1>
+<h2>裏面</h2><div class="row big" id="back"></div>
+<div id="suits"></div>
+<script src="cards.js"></script>
+<script>
+document.getElementById('back').innerHTML = Cards.backSVG();
+var names = {S:'スペード',H:'ハート',D:'ダイヤ',C:'クラブ'}, out = '';
+['S','H','D','C'].forEach(function (s) {
+  out += '<h2>' + names[s] + '（A〜K）</h2><div class="row">';
+  for (var r = 1; r <= 13; r++) out += Cards.cardSVG({ suit: s, rank: r });
+  out += '</div>';
+});
+out += '<h2>ジョーカー</h2><div class="row big">' + Cards.cardSVG({ suit: 'J', rank: 0 }) + '</div>';
+document.getElementById('suits').innerHTML = out;
+</script></body></html>

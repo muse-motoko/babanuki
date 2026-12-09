@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>みんなでババ抜き</title>
+<meta name="description" content="あいことばを決めるだけ。友だちとすぐ遊べるオンラインババ抜き。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="みんなでババ抜き">
+<meta property="og:description" content="あいことばを決めるだけ。友だちとすぐ遊べるオンラインババ抜き。">
+<meta property="og:image" content="ogp.png"><!-- 仮置き：後続ステップで差し替え -->
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; background: #0d2b1e; color: #fff; display: flex; flex-direction: column; align-items: center; }
+  header { padding: 10px 12px 0; text-align: center; }
+  h1 { margin: 0; font-size: 1.2rem; }
+  #message { margin: 8px auto; padding: 10px 16px; max-width: 92vw; background: rgba(0,0,0,.55); border: 2px solid #ffd54a; border-radius: 999px; font-weight: bold; text-align: center; }
+  #message.wait { border-color: #888; color: #ddd; }
+  /* テーブル：フェルト＝放射グラデーション＋織り目（斜めの細線）＋縁取り */
+  #table { position: relative; width: min(96vw, 760px); aspect-ratio: 4 / 3; border-radius: 50% / 46%; margin: 4px 0 12px;
+    background:
+      repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 1px, transparent 1px 4px),
+      repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 4px),
+      radial-gradient(ellipse at 50% 42%, #2f9a68 0%, #1f7a50 45%, #135638 80%, #0e4129 100%);
+    border: 14px solid #5a3820;
+    box-shadow: inset 0 0 40px rgba(0,0,0,.6), inset 0 0 0 3px #7a5230, 0 18px 40px rgba(0,0,0,.6), 0 0 0 3px #2c1b0e; }
+  #table::before { content: ""; position: absolute; inset: 9%; border-radius: 50% / 46%; border: 2px dashed rgba(255,255,255,.18); pointer-events: none; }
+  #table::after { content: "♠ ♥ ♣ ♦"; position: absolute; left: 50%; top: 46%; transform: translate(-50%,-50%); font-size: clamp(1rem, 4vw, 1.8rem); letter-spacing: .4em; color: rgba(255,255,255,.12); pointer-events: none; }
+  .seat { position: absolute; width: 0; height: 0; }
+  .seat .name { position: absolute; left: 0; top: 0; transform: translate(-50%, 0); white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-size: .8rem; background: rgba(0,0,0,.55); border: 2px solid transparent; z-index: 50; }
+  .seat.me .name { top: auto; bottom: -34px; }
+  /* 誰の番か：席の光（脈動するリング） */
+  .seat.active .name { background: #ffd54a; color: #3a2a00; border-color: #fff; box-shadow: 0 0 14px 5px rgba(255,213,74,.9); }
+  .seat.active::before { content: ""; position: absolute; left: -64px; top: -64px; width: 128px; height: 128px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,230,120,.65), rgba(255,230,120,0) 70%); animation: pulse 1.6s ease-in-out infinite; pointer-events: none; }
+  @keyframes pulse { 50% { transform: scale(1.18); opacity: .7; } }
+  .fan { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  .card { position: absolute; width: var(--cw); aspect-ratio: 5 / 7; left: calc(var(--cw) / -2); top: calc(var(--cw) * -0.7);
+    transform-origin: 50% 50%; transition: transform .2s; border-radius: 7%; background: #fff;
+    /* 厚み：カード縁の白＋下側の影の段、全体の落ち影 */
+    box-shadow: 0 1px 0 #e8e8e8, 0 2px 0 #cfcfcf, 0 3px 0 #b8b8b8, -2px 4px 7px rgba(0,0,0,.55), 0 8px 14px rgba(0,0,0,.35); }
+  .card svg { width: 100%; height: 100%; display: block; border-radius: 7%; }
+  .card::after { content: ""; position: absolute; inset: 0; border-radius: 7%; pointer-events: none;
+    background: linear-gradient(100deg, rgba(0,0,0,.28), rgba(0,0,0,0) 38%); } /* 左のカードの影が重なる */
+  .seat.me .card { --cw: clamp(54px, 13vw, 92px); }
+  .seat.cpu .card { --cw: clamp(30px, 6.5vw, 50px); }
+  .seat.me .card:hover { transform: var(--t) translateY(-14px); }
+  /* 引ける／引けない */
+  .seat.pickable .card { cursor: pointer; outline: 2px solid #ffd54a; box-shadow: 0 0 12px 2px rgba(255,213,74,.9), 0 4px 8px rgba(0,0,0,.5); }
+  .seat.pickable .card:hover { transform: var(--t) translateY(-10px); }
+  body.wait .seat:not(.me) .card { cursor: not-allowed; filter: grayscale(.5) brightness(.75); }
+  .controls { margin-bottom: 14px; display: flex; gap: 8px; align-items: center; font-size: .8rem; color: #bbb; }
+  button { padding: 10px 16px; border: 0; border-radius: 8px; font-weight: bold; cursor: pointer; background: #ffd54a; font-size: 1rem; }
+  button.sub { background: #e0e0e0; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .hidden { display: none !important; }
+  #top { width: min(92vw, 420px); margin: 16px 0; padding: 20px; background: rgba(0,0,0,.35); border: 2px solid #5a3820; border-radius: 14px; }
+  #top label { display: block; margin: 10px 0 4px; font-size: .85rem; color: #ddd; }
+  #top input, #top select { width: 100%; padding: 10px; border-radius: 8px; border: 0; font-size: 1rem; }
+  #top .row { display: flex; gap: 8px; margin-top: 14px; }
+  #top .row button { flex: 1; }
+  #top .cpu { margin-top: 18px; padding-top: 16px; border-top: 1px dashed rgba(255,255,255,.3); }
+  #top .cpu button { width: 100%; }
+  #topmsg { min-height: 1.4em; margin: 10px 0 0; font-size: .85rem; color: #ffd54a; }
+  #log { min-height: 1.3em; margin: 0 auto 6px; max-width: 92vw; overflow-wrap: anywhere; font-size: .85rem; color: #cfe; text-align: center; }
+  #result { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  #result .box { width: min(92vw, 380px); padding: 22px; background: #14392a; border: 3px solid #ffd54a; border-radius: 16px; text-align: center; }
+  #result h2 { margin: 0 0 12px; }
+  #result ol { list-style: none; text-align: left; padding-left: 1em; margin: 0 0 16px; font-size: 1.05rem; line-height: 1.8; }
+  #result li.loser { color: #ff8a8a; font-weight: bold; }
+  #result li.me { text-decoration: underline; }
+  #result .row { display: flex; gap: 8px; justify-content: center; }
+  /* スマホ幅：自分の扇型手札がテーブル下の「トップへ戻る」に重ならないよう余白を足す */
+  @media (max-width: 600px) { #table { margin-bottom: 96px; } .controls { position: relative; z-index: 60; } }
+  /* S6 演出 */
+  .fly { position: fixed; z-index: 90; pointer-events: none; border-radius: 7%; background: #fff; box-shadow: 0 10px 22px rgba(0,0,0,.55); will-change: transform; }
+  .fly svg { width: 100%; height: 100%; display: block; border-radius: 7%; }
+  .pop { position: fixed; z-index: 91; pointer-events: none; display: flex; gap: 2px; }
+  .pop .c { width: 40px; aspect-ratio: 5 / 7; border-radius: 7%; background: #fff; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+  .pop .c svg { width: 100%; height: 100%; display: block; border-radius: 7%; }
+  .pop .spark { position: absolute; left: 50%; top: 50%; font-size: 1.1rem; color: #ffe27a; text-shadow: 0 0 8px #fff; }
+  #banner { position: fixed; left: 50%; top: 38%; z-index: 95; transform: translate(-50%, -50%); padding: 10px 26px; border-radius: 999px; font-size: clamp(1.3rem, 6vw, 2.2rem); font-weight: bold; pointer-events: none;
+    background: rgba(0,0,0,.7); border: 3px solid #ffd54a; color: #ffd54a; text-shadow: 0 0 12px rgba(255,213,74,.8); white-space: nowrap; }
+  #banner.lose { border-color: #ff8a8a; color: #ff8a8a; text-shadow: 0 0 12px rgba(255,100,100,.8); }
+  .dealing .card { animation: dealin .45s ease-out both; animation-delay: calc(var(--n, 0) * 25ms); }
+  @keyframes dealin { from { translate: 0 -70px; opacity: 0; scale: .6; } to { translate: 0 0; opacity: 1; scale: 1; } }
+  .seat.loser .fan { animation: shake .5s ease-in-out 2; }
+  .seat.loser .name { background: #ff6a6a; color: #fff; border-color: #fff; box-shadow: 0 0 14px 5px rgba(255,80,80,.8); }
+  @keyframes shake { 0%,100% { translate: 0 0; } 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
+  #result .box { animation: boxin .45s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes boxin { from { transform: scale(.6) translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  #lobby { width: min(92vw, 420px); margin: 16px 0; padding: 20px; background: rgba(0,0,0,.35); border: 2px solid #5a3820; border-radius: 14px; }
+  #lobby h2 { margin: 0 0 6px; font-size: 1.1rem; }
+  #lobby .pw { margin: 0 0 10px; font-size: .85rem; color: #ddd; overflow-wrap: anywhere; }
+  #plist { list-style: none; margin: 0 0 12px; padding: 0; }
+  #plist li { padding: 8px 12px; margin-bottom: 6px; background: rgba(255,255,255,.1); border-radius: 8px; display: flex; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+  #plist .tag { color: #ffd54a; font-size: .8rem; white-space: nowrap; }
+  #lobby .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  #lobby .row button { flex: 1; }
+  #lobbymsg { min-height: 1.4em; margin: 10px 0 0; font-size: .85rem; color: #ffd54a; }
+  #notice { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; z-index: 110; }
+  #notice .box { width: min(92vw, 360px); padding: 22px; background: #14392a; border: 3px solid #ff8a8a; border-radius: 16px; text-align: center; }
+  #notice p { margin: 0 0 16px; font-size: 1.1rem; font-weight: bold; }
+  #sound { padding: 4px 12px; font-size: .8rem; margin-top: 6px; }
+  @media (prefers-reduced-motion: reduce) { .dealing .card, .seat.loser .fan, #result .box { animation: none; } }
+</style>
+</head>
+<body>
+<header><h1>みんなでババ抜き</h1><button id="sound" type="button" class="sub" aria-pressed="true">🔊 音：ON</button></header>
+
+<section id="top">
+  <label for="nick">ニックネーム</label>
+  <input id="nick" type="text" maxlength="12" placeholder="例：ゆうと" autocomplete="nickname">
+  <label for="pass">あいことば（部屋を作る／入るときに使います）</label>
+  <input id="pass" type="text" maxlength="40" placeholder="友だちと同じ言葉を決める" autocomplete="off">
+  <div class="row">
+    <button id="create" type="button">部屋を作る</button>
+    <button id="join" type="button" class="sub">部屋に入る</button>
+  </div>
+  <p id="topmsg" role="status"></p>
+  <div class="cpu">
+    <label for="cpus">CPUの人数（あいことば不要・1人で遊べます）</label>
+    <select id="cpus"><option value="1">1人</option><option value="2">2人</option><option value="3" selected>3人</option><option value="4">4人</option><option value="5">5人</option><option value="6">6人</option><option value="7">7人</option></select>
+    <div class="row"><button id="cpu" type="button">CPUと対戦</button></div>
+  </div>
+</section>
+
+<section id="lobby" class="hidden">
+  <h2>ロビー <span id="pcount"></span></h2>
+  <p class="pw">あいことば：<b id="pwshow"></b>（友だちに同じ言葉を伝えてください）</p>
+  <ul id="plist"></ul>
+  <div class="row" id="hostctl">
+    <button id="addcpu" type="button" class="sub">CPUを追加</button>
+    <button id="delcpu" type="button" class="sub">CPUを外す</button>
+  </div>
+  <div class="row"><button id="start" type="button">ゲーム開始</button><button id="leave" type="button" class="sub">退出</button></div>
+  <p id="lobbymsg" role="status"></p>
+</section>
+
+<section id="play" class="hidden">
+  <div id="message" role="status" aria-live="polite"></div>
+  <div id="log" aria-live="polite"></div>
+  <div id="table"></div>
+  <div class="controls"><button id="quit" type="button" class="sub">トップへ戻る</button></div>
+</section>
+
+<div id="banner" class="hidden" aria-hidden="true"></div>
+
+<div id="result" class="hidden" role="dialog" aria-modal="true" aria-labelledby="restitle">
+  <div class="box">
+    <h2 id="restitle"></h2>
+    <ol id="reslist"></ol>
+    <div class="row"><button id="again" type="button">もう一度</button><button id="home" type="button" class="sub">トップへ</button></div>
+  </div>
+</div>
+
+<div id="notice" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="noticetext">
+  <div class="box"><p id="noticetext"></p><button id="noticeok" type="button">ロビー（トップ）へ戻る</button></div>
+</div>
+
+<script src="game.js"></script>
+<script src="cards.js"></script>
+<script src="table.js"></script>
+<script src="sound.js"></script>
+<script>
+(function () {
+  var T = BabanukiTable, G = BabanukiGame;
+  var S = BabanukiSound.createSound(null, (function () { try { return window.localStorage; } catch (e) { return null; } })());
+  var CPU_NAMES = ['ゆうと', 'さくら', 'はると', 'みお', 'そうた', 'ひなた', 'りく'];
+  var $ = function (id) { return document.getElementById(id); };
+  var tableEl = $('table'), msgEl = $('message'), logEl = $('log');
+  var game = null, players = [], me = 0, busy = false, timer = null, session = 0, lastCount = 3;
+  // オンライン：mode = null（CPU戦）/ 'host' / 'guest'。ホストが正本を持つスター型
+  var PEER_SRC = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+  var mode = null, peer = null, hostConn = null, connecting = false, roomPass = '', netTimer = null;
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function cardName(c) {
+    if (G.isJoker(c)) return 'ジョーカー';
+    return { S: '♠', H: '♥', D: '♦', C: '♣' }[c.suit] + Cards.rankLabel(c.rank);
+  }
+  function who(i) { return i === me ? 'あなた' : players[i].name + 'さん'; }
+
+  function fanHTML(hand, mine) {
+    var lay = T.fanLayout(hand.length, mine ? { step: 8, maxSpread: 80, radius: 240 } : { step: 6, maxSpread: 50, radius: 150 });
+    return lay.map(function (p, i) {
+      var t = 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px) rotate(' + p.angle.toFixed(1) + 'deg)';
+      return '<div class="card" data-i="' + i + '" style="--t:' + t + ';--n:' + i + ';transform:' + t + ';z-index:' + p.z + '">' +
+        (mine ? Cards.cardSVG(hand[i]) : Cards.backSVG()) + '</div>';
+    }).join('');
+  }
+
+  function render() {
+    var over = game.loser !== null;
+    var myTurn = !over && game.turn === me;
+    var target = over ? null : G.nextActive(game, game.turn);
+    document.body.classList.toggle('wait', !myTurn);
+    msgEl.classList.toggle('wait', !myTurn);
+    if (!over && game.finished.indexOf(me) >= 0) {
+      msgEl.textContent = 'あなたは' + (game.finished.indexOf(me) + 1) + '位で上がりました。残りの対戦を見守ってください';
+    } else {
+      msgEl.textContent = T.instruction({ players: players, me: me, turn: over ? 0 : game.turn, target: target, finished: over });
+    }
+    var seats = T.seatPositions(players.length);
+    tableEl.innerHTML = players.map(function (pl, i) {
+      var s = seats[i], mine = i === me, done = game.finished.indexOf(i) >= 0;
+      var cls = 'seat ' + (mine ? 'me' : 'cpu') + (!over && i === game.turn ? ' active' : '') + (over && i === game.loser ? ' loser' : '') + (myTurn && i === target ? ' pickable' : '');
+      var label = done ? '（' + (game.finished.indexOf(i) + 1) + '位で上がり）' : '（' + game.hands[i].length + '枚）';
+      return '<div class="' + cls + '" style="left:' + s.x.toFixed(1) + '%;top:' + s.y.toFixed(1) + '%">' +
+        '<div class="fan" style="transform:rotate(' + s.facing + 'deg)">' + fanHTML(game.hands[i], mine) + '</div>' +
+        '<div class="name">' + esc(pl.name) + label + '</div></div>';
+    }).join('');
+  }
+
+  function describe(r) {
+    var s = who(r.player) + 'が' + who(r.from) + 'から';
+    // 自分が引く／引かれる時だけ札の中身を見せる（他人同士は伏せる）
+    if (r.player === me || r.from === me) s += cardName(r.card) + 'を引きました';
+    else s += '1枚引きました';
+    s += r.pair ? '：ペアができて捨てました' : '';
+    r.finishedNow.forEach(function (p) { s += '。' + who(p) + 'は上がり！'; });
+    return s;
+  }
+
+  // ---- 演出 ----
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function canAnimate() { return !reduced && typeof document.body.animate === 'function'; }
+  function seatEl(i) { return tableEl.querySelectorAll('.seat')[i]; }
+  function cardEl(i, idx) { var s = seatEl(i); return s ? s.querySelector('.card[data-i="' + idx + '"]') : null; }
+  function bannerShow(text, lose) {
+    var b = $('banner');
+    b.textContent = text; b.className = lose ? 'lose' : '';
+    if (canAnimate()) b.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.5)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.1)', offset: .25 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .75 }, { opacity: 0, transform: 'translate(-50%,-70%) scale(1)' }], { duration: 1300, easing: 'ease-out' });
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { b.className = 'hidden'; }, 1300);
+  }
+  var bannerTimer = null;
+
+  // 引いたカード：相手の手札から浮いて、（自分が関わるときは）めくれて、引いた人の席へ飛ぶ
+  function flyCard(srcEl, toSeat, face, done) {
+    if (!srcEl || !canAnimate()) { done(); return; }
+    var a = srcEl.getBoundingClientRect(), d = toSeat.getBoundingClientRect();
+    var w = Math.max(a.width, 40), h = w * 1.4;
+    var fly = document.createElement('div');
+    fly.className = 'fly';
+    fly.style.cssText = 'left:' + (a.left + a.width / 2 - w / 2) + 'px;top:' + (a.top + a.height / 2 - h / 2) + 'px;width:' + w + 'px;height:' + h + 'px';
+    fly.innerHTML = Cards.backSVG();
+    document.body.appendChild(fly);
+    srcEl.style.visibility = 'hidden';
+    var dx = d.left - (a.left + a.width / 2), dy = d.top - (a.top + a.height / 2);
+    var finished = false;
+    function end() { if (finished) return; finished = true; fly.remove(); done(); }
+    var up = fly.animate([{ transform: 'none' }, { transform: 'translateY(-28px) scale(1.25) scaleX(0)' }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+    up.onfinish = function () {
+      if (face) fly.innerHTML = Cards.cardSVG(face);
+      var go = fly.animate([{ transform: 'translateY(-28px) scale(1.25) scaleX(0)' }, { transform: 'translateY(-34px) scale(1.3) scaleX(1)', offset: .3 },
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.8)' }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
+      go.onfinish = end;
+    };
+    setTimeout(end, 1200); // 保険：onfinish が来なくても進める
+  }
+
+  // ペア成立：2枚が光って浮かびながら消える
+  function pairEffect(seatIdx, face) {
+    var s = seatEl(seatIdx);
+    if (!s || !canAnimate()) return;
+    var r = s.getBoundingClientRect();
+    var el = document.createElement('div');
+    el.className = 'pop';
+    el.style.cssText = 'left:' + (r.left - 41) + 'px;top:' + (r.top - 70) + 'px';
+    var inner = face ? Cards.cardSVG(face) : Cards.backSVG();
+    el.innerHTML = '<div class="c">' + inner + '</div><div class="c">' + inner + '</div><span class="spark" style="margin:-30px 0 0 -36px">✦</span><span class="spark" style="margin:-24px 0 0 24px">✧</span>';
+    document.body.appendChild(el);
+    var a = el.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.15)', offset: .25 }, { opacity: 1, transform: 'scale(1)', offset: .55 }, { opacity: 0, transform: 'translateY(-36px) scale(.5)' }], { duration: 900, easing: 'ease-out' });
+    a.onfinish = function () { el.remove(); };
+    setTimeout(function () { el.remove(); }, 1500);
+    Array.prototype.forEach.call(el.querySelectorAll('.spark'), function (sp, i) {
+      sp.animate([{ opacity: 1, transform: 'scale(.4) rotate(0)' }, { opacity: 0, transform: 'scale(2) rotate(180deg)' }], { duration: 800, delay: 150 + i * 100, fill: 'both' });
+    });
+  }
+
+  function doDraw(index) {
+    var drawer = game.turn, from = G.nextActive(game, drawer);
+    var srcEl = cardEl(from, index);
+    var r = G.draw(game, index);
+    if (mode === 'host') broadcastState(false, r, index);
+    present(r, srcEl, drawer);
+  }
+
+  // 引いた結果の演出と、その後の進行（game は更新済みであること）
+  function present(r, srcEl, drawer) {
+    var s = session;
+    var involved = r.player === me || r.from === me;
+    logEl.textContent = describe(r);
+    S.play('flip');
+    flyCard(srcEl, seatEl(drawer), involved ? r.card : null, function () {
+      if (s !== session) return;
+      render();
+      var delay = 0;
+      if (r.pair) { pairEffect(drawer, involved ? r.card : null); S.play('pair'); delay = 350; }
+      r.finishedNow.forEach(function (p) {
+        if (p === game.loser) return;
+        bannerShow(who(p) + '上がり！');
+        setTimeout(function () { if (s === session) S.play('win'); }, delay);
+      });
+      if (game.loser !== null) {
+        busy = true;
+        // 結果画面へのつなぎ：ババの人を揺らして告げてから結果を出す
+        var lose = game.loser === me;
+        setTimeout(function () {
+          if (s !== session) return;
+          bannerShow(lose ? 'ババを持っていた…負け！' : players[game.loser].name + 'さんがババ！', lose);
+          if (lose) S.play('lose');
+        }, r.finishedNow.length ? 1000 : 300);
+        setTimeout(function () { if (s === session) showResult(); }, (r.finishedNow.length ? 1000 : 300) + 1500);
+        return;
+      }
+      next();
+    });
+  }
+
+  // 手番が CPU なら少し待って引く。自分なら入力待ち
+  function next() {
+    clearTimeout(timer);
+    if (mode === 'guest' || game.loser !== null || !players[game.turn].cpu) { busy = false; return; }
+    busy = true;
+    var s = session;
+    timer = setTimeout(function () {
+      if (s !== session) return;
+      doDraw(G.cpuPick(game, Math.random));
+    }, 900);
+  }
+
+  tableEl.addEventListener('click', function (e) {
+    if (busy || !game || game.loser !== null || game.turn !== me) return;
+    var card = e.target.closest ? e.target.closest('.seat.pickable .card') : null;
+    if (!card) return;
+    busy = true;
+    if (mode === 'guest') { send(hostConn, { t: 'draw', index: Number(card.getAttribute('data-i')) }); return; }
+    doDraw(Number(card.getAttribute('data-i')));
+  });
+
+  function showResult() {
+    var rk = G.ranking(game);
+    $('restitle').textContent = game.loser === me ? 'ジョーカーが残ってしまいました…あなたの負け' : players[game.loser].name + 'さんの負け！（ジョーカーが残りました）';
+    $('reslist').innerHTML = rk.map(function (p, i) {
+      return '<li class="' + (p === game.loser ? 'loser ' : '') + (p === me ? 'me' : '') + '">' + (i + 1) + '位　' + esc(players[p].name) + (p === game.loser ? '（ジョーカー）' : '') + '</li>';
+    }).join('');
+    msgEl.textContent = T.instruction({ players: players, me: me, turn: 0, finished: true });
+    $('again').classList.toggle('hidden', mode === 'guest');
+    $('home').textContent = mode === 'host' ? 'ロビーへ' : 'トップへ';
+    if (mode === 'guest') logEl.textContent = 'ホストが「もう一度」を押すのを待っています';
+    $('result').classList.remove('hidden');
+    (mode === 'guest' ? $('home') : $('again')).focus();
+  }
+
+  function show(id) {
+    ['top', 'lobby', 'play'].forEach(function (k) { $(k).classList.toggle('hidden', k !== id); });
+  }
+  function resetPlay() {
+    session++; clearTimeout(timer); clearTimeout(bannerTimer); $('banner').className = 'hidden';
+    $('result').classList.add('hidden');
+    document.body.classList.remove('wait');
+  }
+
+  // 配り終えた game / players を卓に出して開始（CPU戦・ホスト・ゲスト共通）
+  function beginPlay() {
+    resetPlay();
+    busy = false;
+    show('play');
+    logEl.textContent = 'ペアは自動で捨てました。ジョーカーを最後まで持っていたら負けです';
+    S.play('deal');
+    tableEl.classList.add('dealing');
+    render();
+    setTimeout(function () { tableEl.classList.remove('dealing'); }, 1200);
+    if (game.loser !== null) showResult(); else next();
+  }
+
+  function startGame(count) {
+    closeNet();
+    lastCount = count;
+    var nick = $('nick').value.trim() || 'あなた';
+    players = [{ name: nick, cpu: false }];
+    for (var i = 0; i < count; i++) players.push({ name: CPU_NAMES[i], cpu: true });
+    me = 0;
+    game = G.createGame(players.length, Math.random);
+    beginPlay();
+  }
+
+  function toTop() {
+    closeNet();
+    resetPlay();
+    show('top');
+  }
+
+  // ---- オンライン ----
+  function send(conn, msg) { try { if (conn && conn.open) conn.send(msg); } catch (e) { /* 切断は close で処理 */ } }
+  function closeNet() {
+    var p = peer;
+    mode = null; peer = null; hostConn = null; connecting = false; clearTimeout(netTimer);
+    if (p) { try { p.destroy(); } catch (e) { /* 無視 */ } }
+  }
+  function topMsg(t) { $('topmsg').textContent = t; }
+  function netFail(t) {
+    closeNet();
+    topMsg(t + '　下の「CPUと対戦」で遊べます');
+    $('create').disabled = $('join').disabled = false;
+    show('top');
+  }
+  function loadPeerJS() {
+    return new Promise(function (res, rej) {
+      if (window.Peer) { res(); return; }
+      var sc = document.createElement('script'), t = setTimeout(function () { rej(new Error('timeout')); }, 10000);
+      sc.src = PEER_SRC;
+      sc.onload = function () { clearTimeout(t); window.Peer ? res() : rej(new Error('no Peer')); };
+      sc.onerror = function () { clearTimeout(t); rej(new Error('load')); };
+      document.head.appendChild(sc);
+    });
+  }
+  function cleanName(n) { return String(n == null ? '' : n).trim().slice(0, 12) || 'ゲスト'; }
+
+  function pubPlayers() { return players.map(function (p) { return { name: p.name, cpu: !!p.cpu }; }); }
+  function eachGuest(fn) { players.forEach(function (p, i) { if (i > 0 && !p.cpu && p.conn) fn(p, i); }); }
+
+  function broadcastLobby() {
+    eachGuest(function (p, i) { send(p.conn, { t: 'lobby', players: pubPlayers(), you: i }); });
+  }
+  // r が null なら演出なしの同期。start なら配り直し
+  function broadcastState(start, r, index) {
+    eachGuest(function (p, i) {
+      send(p.conn, { t: 'state', start: !!start, players: pubPlayers(), me: i, game: G.viewFor(game, i), ev: r ? G.eventFor(r, index, i) : null });
+    });
+  }
+
+  function showLobby() {
+    resetPlay();
+    show('lobby');
+    $('pwshow').textContent = roomPass;
+    $('pcount').textContent = '（' + players.length + '/' + G.ROOM_MAX + '人）';
+    $('plist').innerHTML = players.map(function (p, i) {
+      var tag = i === 0 ? 'ホスト' : p.cpu ? 'CPU' : '';
+      if (i === me) tag += (tag ? '・' : '') + 'あなた';
+      return '<li><span>' + esc(p.name) + '</span><span class="tag">' + tag + '</span></li>';
+    }).join('');
+    var host = mode === 'host';
+    $('hostctl').classList.toggle('hidden', !host);
+    $('start').classList.toggle('hidden', !host);
+    $('addcpu').disabled = !G.canAddCpu(players.length);
+    $('delcpu').disabled = !players.some(function (p) { return p.cpu; });
+    $('start').disabled = !G.canStart(players.length);
+    $('lobbymsg').textContent = host ? (G.canStart(players.length) ? '「ゲーム開始」を押すとみんなで始まります' : 'あと1人（またはCPU）が必要です') : 'ホストがゲームを始めるのを待っています';
+  }
+
+  function startOnline() {
+    if (mode !== 'host' || !G.canStart(players.length)) return;
+    me = 0;
+    game = G.createGame(players.length, Math.random);
+    broadcastState(true, null);
+    beginPlay();
+  }
+
+  function lobbyChanged() { showLobby(); broadcastLobby(); }
+
+  function onGuestConn(c) {
+    var pl = null;
+    c.on('data', function (m) {
+      if (mode !== 'host' || !m || typeof m !== 'object') return;
+      if (m.t === 'hello' && !pl) {
+        if (!inLobby()) { send(c, { t: 'full', why: 'started' }); setTimeout(function () { try { c.close(); } catch (e) {} }, 300); return; }
+        if (players.length >= G.ROOM_MAX) { send(c, { t: 'full', why: 'full' }); setTimeout(function () { try { c.close(); } catch (e) {} }, 300); return; }
+        pl = { name: cleanName(m.name), cpu: false, conn: c };
+        var at = players.findIndex(function (p) { return p.cpu; });
+        if (at < 0) at = players.length;
+        players.splice(at, 0, pl);
+        lobbyChanged();
+      } else if (m.t === 'draw' && pl && game && game.loser === null && !inLobby()) {
+        var idx = players.indexOf(pl), n = Number(m.index);
+        var from = G.nextActive(game, game.turn);
+        if (game.turn === idx && !pl.cpu && Number.isInteger(n) && n >= 0 && n < game.hands[from].length) doDraw(n);
+        else send(c, { t: 'state', start: false, players: pubPlayers(), me: idx, game: G.viewFor(game, idx), ev: null });
+      }
+    });
+    c.on('close', function () {
+      if (!pl || mode !== 'host') return;
+      var idx = players.indexOf(pl);
+      if (idx < 0) return;
+      if (inLobby()) { players.splice(idx, 1); lobbyChanged(); return; }
+      // ゲーム中の切断：手札はそのまま CPU が引き継ぐ（席も順番も変わらないので破綻しない）
+      pl.cpu = true; pl.conn = null;
+      logEl.textContent = pl.name + 'さんが切断しました。CPUが引き継ぎます';
+      broadcastState(false, null);
+      if (game && game.loser === null && game.turn === idx) next();
+    });
+  }
+  function inLobby() { return !$('lobby').classList.contains('hidden'); }
+
+  function hostLeft() {
+    closeNet();
+    resetPlay();
+    show('top');
+    $('create').disabled = $('join').disabled = false;
+    $('noticetext').textContent = 'ホストが退出しました';
+    $('notice').classList.remove('hidden');
+    $('noticeok').focus();
+  }
+
+  function onHostMsg(m) {
+    if (mode !== 'guest' || !m || typeof m !== 'object') return;
+    if (m.t === 'lobby') {
+      players = m.players; me = m.you; game = null;
+      showLobby();
+    } else if (m.t === 'state' && m.game && Array.isArray(m.players)) {
+      players = m.players; me = m.me;
+      var old = game;
+      game = m.game;
+      if (m.start || !old) { beginPlay(); return; }
+      var ev = m.ev;
+      if (!ev) { render(); busy = false; return; }
+      present(ev, cardEl(ev.from, ev.index), ev.player);
+    }
+  }
+
+  function goOnline(kind) {
+    var nick = $('nick').value.trim(), raw = $('pass').value.trim(), pass = G.normalizePassphrase(raw);
+    if (!nick) { topMsg('ニックネームを入力してください'); $('nick').focus(); return; }
+    if (!pass) { topMsg('あいことばを入力してください'); $('pass').focus(); return; }
+    if (connecting) return;
+    closeNet();
+    connecting = true;
+    $('create').disabled = $('join').disabled = true;
+    topMsg('接続中…');
+    Promise.all([loadPeerJS(), G.peerIdFromPassphrase(pass)]).then(function (r) {
+      if (!connecting) return;
+      var id = r[1], p = new window.Peer(kind === 'host' ? id : undefined, { debug: 0 });
+      peer = p;
+      netTimer = setTimeout(function () { if (peer === p && connecting) netFail('接続できませんでした（時間切れ）。'); }, 12000);
+      p.on('error', function (e) {
+        if (peer !== p) return;
+        var t = e && e.type;
+        if (!connecting) { if (mode === 'guest') hostLeft(); return; } // 接続済みの後の障害
+        if (t === 'unavailable-id') netFail('同じあいことばの部屋がすでにあります。「部屋に入る」を押してください。');
+        else if (t === 'peer-unavailable') netFail('その部屋は見つかりません。あいことばが合っているか、ホストが先に部屋を作ったか確認してください。');
+        else netFail('オンラインに接続できませんでした。');
+      });
+      p.on('disconnected', function () { if (peer === p && mode === 'host') { try { p.reconnect(); } catch (e) { /* 無視 */ } } });
+      if (kind === 'host') {
+        p.on('open', function () {
+          if (peer !== p) return;
+          clearTimeout(netTimer); connecting = false; mode = 'host';
+          $('create').disabled = $('join').disabled = false; topMsg('');
+          roomPass = raw; players = [{ name: cleanName(nick), cpu: false, conn: null }]; me = 0; game = null;
+          showLobby();
+        });
+        p.on('connection', onGuestConn);
+      } else {
+        p.on('open', function () {
+          if (peer !== p) return;
+          var c = p.connect(id, { reliable: true });
+          hostConn = c;
+          c.on('open', function () { send(c, { t: 'hello', name: cleanName(nick) }); });
+          c.on('data', function (m) {
+            if (peer !== p) return;
+            if (connecting && m && m.t === 'lobby') {
+              clearTimeout(netTimer); connecting = false; mode = 'guest';
+              $('create').disabled = $('join').disabled = false; topMsg('');
+              roomPass = raw;
+            } else if (connecting && m && m.t === 'full') {
+              netFail(m.why === 'started' ? 'その部屋はもうゲーム中です。' : 'その部屋は満員（最大' + G.ROOM_MAX + '人）です。');
+              return;
+            }
+            onHostMsg(m);
+          });
+          c.on('close', function () {
+            if (peer !== p) return;
+            if (mode === 'guest') hostLeft(); else if (connecting) netFail('接続が切れました。');
+          });
+        });
+      }
+    }).catch(function () { netFail('オンラインに接続できませんでした。'); });
+  }
+
+  $('addcpu').addEventListener('click', function () {
+    if (mode !== 'host' || !G.canAddCpu(players.length)) return;
+    var used = players.map(function (p) { return p.name; });
+    var nm = CPU_NAMES.filter(function (n) { return used.indexOf(n) < 0; })[0] || 'CPU' + players.length;
+    players.push({ name: nm, cpu: true });
+    lobbyChanged();
+  });
+  $('delcpu').addEventListener('click', function () {
+    if (mode !== 'host') return;
+    for (var i = players.length - 1; i > 0; i--) if (players[i].cpu) { players.splice(i, 1); break; }
+    lobbyChanged();
+  });
+  $('start').addEventListener('click', startOnline);
+  $('leave').addEventListener('click', toTop);
+  $('noticeok').addEventListener('click', function () { $('notice').classList.add('hidden'); });
+
+  $('create').addEventListener('click', function () { goOnline('host'); });
+  $('join').addEventListener('click', function () { goOnline('guest'); });
+  $('cpu').addEventListener('click', function () { startGame(Number($('cpus').value)); });
+  $('again').addEventListener('click', function () { if (mode === 'host') startOnline(); else startGame(lastCount); });
+  $('home').addEventListener('click', function () { if (mode === 'host') { lobbyChanged(); } else toTop(); });
+  function syncSound() { var on = S.isEnabled(); $('sound').textContent = on ? '🔊 音：ON' : '🔇 音：OFF'; $('sound').setAttribute('aria-pressed', String(on)); }
+  $('sound').addEventListener('click', function () { S.toggle(); syncSound(); S.play('flip'); });
+  syncSound();
+  $('quit').addEventListener('click', toTop);
+})();
+</script>
+</body>
+</html>
