@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PeerJS 接続プローブ</title>
+<style>body{font-family:sans-serif;padding:16px}button{font-size:18px;margin:4px;padding:10px 16px}#log{white-space:pre-wrap;border:1px solid #999;padding:8px;margin-top:12px;min-height:200px}</style>
+</head>
+<body>
+<h1>PeerJS 接続プローブ</h1>
+<p>あいことば：<input id="pass" value="もとこテスト"></p>
+<button id="host">ホストになる</button>
+<button id="guest">ゲストで入る</button>
+<div id="log"></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+var logEl = document.getElementById('log');
+function log(s){ logEl.textContent += new Date().toISOString().substr(11,8) + ' ' + s + '\n'; }
+function sha(s){ return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function(b){ return Array.from(new Uint8Array(b)).map(function(x){ return x.toString(16).padStart(2,'0'); }).join(''); }); }
+document.getElementById('host').onclick = function(){
+  var pass = document.getElementById('pass').value.trim();
+  sha(pass).then(function(h){
+    var id = 'probe-' + h.slice(0,16);
+    log('host peer id: ' + id);
+    var p = new Peer(id, {debug: 0});
+    p.on('open', function(){ log('host peer OPEN'); });
+    p.on('error', function(e){ log('host peer ERROR type=' + (e && e.type)); });
+    p.on('connection', function(c){
+      log('host got connection from ' + c.peer);
+      c.on('open', function(){ log('host datachannel OPEN'); c.send('hello-from-host'); });
+      c.on('data', function(m){ log('host received: ' + m); });
+      c.on('close', function(){ log('host datachannel CLOSE'); });
+      c.on('error', function(e){ log('host datachannel ERROR ' + e); });
+    });
+  });
+};
+document.getElementById('guest').onclick = function(){
+  var pass = document.getElementById('pass').value.trim();
+  sha(pass).then(function(h){
+    var id = 'probe-' + h.slice(0,16);
+    log('guest connecting to: ' + id);
+    var p = new Peer(undefined, {debug: 0});
+    p.on('open', function(){
+      log('guest peer OPEN, connecting...');
+      var c = p.connect(id, {reliable: true});
+      var t = setTimeout(function(){ log('guest TIMEOUT 15s: datachannel never opened'); }, 15000);
+      c.on('open', function(){ clearTimeout(t); log('guest datachannel OPEN'); c.send('ping-from-guest'); });
+      c.on('data', function(m){ log('guest received: ' + m); });
+      c.on('close', function(){ log('guest datachannel CLOSE'); });
+      c.on('error', function(e){ log('guest datachannel ERROR ' + e); });
+    });
+    p.on('error', function(e){ log('guest peer ERROR type=' + (e && e.type)); });
+  });
+};
+log('loaded. Peer=' + (typeof Peer));
+</script>
+</body>
+</html>
