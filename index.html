@@ -132,6 +132,19 @@
   #hint { margin: 0 auto 6px; max-width: 92vw; font-size: .75rem; color: #9fc; text-align: center; }
   #skip { margin-right: 8px; }
   @media (prefers-reduced-motion: reduce) { .dealing .card, .seat.loser .fan, #result .box { animation: none; } .card.glow { animation: none; opacity: .3; } }
+  /* ジョーカー画像の設定 */
+  .jset { margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,.3); }
+  .jset h3 { margin: 0 0 8px; font-size: .9rem; color: #ffd54a; }
+  .jset .jbody { display: flex; gap: 12px; align-items: flex-start; }
+  .jset .jprev { flex: 0 0 64px; width: 64px; aspect-ratio: 5 / 7; border-radius: 7%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.5); }
+  .jset .jprev svg { width: 100%; height: 100%; display: block; border-radius: 7%; }
+  .jset .jctl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .jset .jbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .jset .jbtns button { flex: 1 1 auto; padding: 8px 10px; font-size: .85rem; }
+  #top .jset input[type=file], .jset input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .jset .jnote { margin: 0; font-size: .75rem; color: #ccc; overflow-wrap: anywhere; }
+  .jset .jerr { margin: 0; min-height: 1.1em; font-size: .8rem; color: #ff9a9a; overflow-wrap: anywhere; }
+  #top .jset { margin-top: 18px; }
 </style>
 </head>
 <body>
@@ -152,6 +165,7 @@
     <label for="cpus">CPUの人数（あいことば不要・1人で遊べます）</label>
     <select id="cpus"><option value="1">1人</option><option value="2">2人</option><option value="3" selected>3人</option><option value="4">4人</option><option value="5">5人</option><option value="6">6人</option><option value="7">7人</option></select>
     <div class="row"><button id="cpu" type="button">CPUと対戦</button></div>
+  <div class="jset-slot" data-where="top"></div>
   </div>
 </section>
 
@@ -159,6 +173,7 @@
   <h2>ロビー <span id="pcount"></span></h2>
   <p class="pw">あいことば：<b id="pwshow"></b>（友だちに同じ言葉を伝えてください）</p>
   <ul id="plist"></ul>
+  <div class="jset-slot" data-where="lobby"></div>
   <div class="row" id="hostctl">
     <button id="addcpu" type="button" class="sub">CPUを追加</button>
     <button id="delcpu" type="button" class="sub">CPUを外す</button>
@@ -208,6 +223,79 @@
   // オンライン：mode = null（CPU戦）/ 'host' / 'guest'。ホストが正本を持つスター型
   var PEER_SRC = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
   var mode = null, peer = null, hostConn = null, connecting = false, roomPass = '', netTimer = null;
+
+  
+  // ---- ジョーカーの画像設定（端末内だけで処理。外部へは送らない） ----
+  var JOKER_KEY = 'babanuki.jokerImage', JOKER_MAX_BYTES = 200 * 1024, JOKER_LONG = 512, FILE_MAX = 20 * 1024 * 1024;
+  var store = (function () { try { return window.localStorage; } catch (e) { return null; } })();
+  var myJoker = null;
+  try { var saved = store && store.getItem(JOKER_KEY); if (saved && Cards.validJokerImage(saved)) myJoker = saved; } catch (e) { /* 無視 */ }
+  function applyOwnJoker() { Cards.setJokerImage(myJoker); }
+  applyOwnJoker();
+  var jsets = [];
+  function jokerNote() { return mode === 'guest' ? 'この部屋ではホストの画像が使われます。ここで選んだ画像は、あなたがホストの時に使います。' : '設定した画像がジョーカーに使われます。'; }
+  function refreshJset() {
+    jsets.forEach(function (j) {
+      j.prev.innerHTML = Cards.jokerSVG(myJoker || null);
+      j.reset.disabled = !myJoker;
+      j.note.textContent = jokerNote();
+    });
+  }
+  function jokerError(t) { jsets.forEach(function (j) { j.err.textContent = t; }); }
+  function saveJoker(u) {
+    myJoker = u;
+    var kept = true;
+    try { if (store) { if (u) store.setItem(JOKER_KEY, u); else store.removeItem(JOKER_KEY); } else kept = false; } catch (e) { kept = false; }
+    if (mode !== 'guest') applyOwnJoker();
+    refreshJset();
+    jokerError(u && !kept ? '保存できませんでした（今回だけ使えます）' : '');
+  }
+  // 中央を 5:7 に切り抜き、長辺 512px まで縮小して JPEG にする。200KB 以下にならなければ失敗
+  function shrinkImage(img) {
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return null;
+    var cw = Math.min(iw, ih * 5 / 7), ch = cw * 7 / 5;
+    var sx = (iw - cw) / 2, sy = (ih - ch) / 2;
+    var k = Math.min(1, JOKER_LONG / ch), ow = Math.max(1, Math.round(cw * k)), oh = Math.max(1, Math.round(ch * k));
+    var cv = document.createElement('canvas'); cv.width = ow; cv.height = oh;
+    var cx = cv.getContext('2d');
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, ow, oh);
+    cx.drawImage(img, sx, sy, cw, ch, 0, 0, ow, oh);
+    for (var q = 0.85; q >= 0.4; q -= 0.15) {
+      var u = cv.toDataURL('image/jpeg', q);
+      if (!Cards.validJokerImage(u)) return null;
+      if ((u.length - u.indexOf(',') - 1) * 3 / 4 <= JOKER_MAX_BYTES) return u;
+    }
+    return null;
+  }
+  function pickJokerFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { jokerError('画像ファイルを選んでください'); return; }
+    if (file.size > FILE_MAX) { jokerError('画像が大きすぎます（20MB以下のものを選んでください）'); return; }
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      var u = null;
+      try { u = shrinkImage(img); } catch (e) { u = null; }
+      if (u) saveJoker(u); else jokerError('この画像は使えません（縮小しても大きすぎる／処理できませんでした）');
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); jokerError('画像を読み込めませんでした。別のファイルを選んでください'); };
+    img.src = url;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.jset-slot'), function (slot, n) {
+    var id = 'jfile' + n;
+    slot.className = 'jset';
+    slot.innerHTML = '<h3>ジョーカーの画像</h3><div class="jbody"><div class="jprev" aria-label="ジョーカーのプレビュー"></div>' +
+      '<div class="jctl"><div class="jbtns"><button type="button" class="sub jpick">画像を選ぶ</button><button type="button" class="sub jreset">元に戻す</button></div>' +
+      '<input type="file" id="' + id + '" accept="image/*" aria-label="ジョーカーにする画像"><p class="jnote"></p></div></div><p class="jerr" role="alert"></p>';
+    var j = { prev: slot.querySelector('.jprev'), reset: slot.querySelector('.jreset'), note: slot.querySelector('.jnote'), err: slot.querySelector('.jerr') };
+    var inp = slot.querySelector('input');
+    slot.querySelector('.jpick').addEventListener('click', function () { inp.click(); });
+    inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; inp.value = ''; jokerError(''); pickJokerFile(f); });
+    j.reset.addEventListener('click', function () { saveJoker(null); });
+    jsets.push(j);
+  });
+  refreshJset();
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function cardName(c) {
@@ -569,6 +657,7 @@
     var p = peer;
     mode = null; peer = null; hostConn = null; connecting = false; clearTimeout(netTimer);
     if (p) { try { p.destroy(); } catch (e) { /* 無視 */ } }
+    applyOwnJoker(); refreshJset();
   }
   function topMsg(t) { $('topmsg').textContent = t; }
   function netFail(t) {
@@ -598,7 +687,9 @@
   // r が null なら演出なしの同期。start なら配り直し
   function broadcastState(start, r, index) {
     eachGuest(function (p, i) {
-      send(p.conn, { t: 'state', start: !!start, players: pubPlayers(), me: i, game: G.viewFor(game, i), ev: r ? G.eventFor(r, index, i) : null, sortMs: start ? SORT_MS : 0 });
+      var m = { t: 'state', start: !!start, players: pubPlayers(), me: i, game: G.viewFor(game, i), ev: r ? G.eventFor(r, index, i) : null, sortMs: start ? SORT_MS : 0 };
+      if (start) m.joker = myJoker; // ジョーカーの画像は開始時にだけ、同じ部屋のメンバーへ送る
+      send(p.conn, m);
     });
   }
 
@@ -612,6 +703,7 @@
       if (i === me) tag += (tag ? '・' : '') + 'あなた';
       return '<li><span>' + esc(p.name) + '</span><span class="tag">' + tag + '</span></li>';
     }).join('');
+    refreshJset();
     var host = mode === 'host';
     $('hostctl').classList.toggle('hidden', !host);
     $('start').classList.toggle('hidden', !host);
@@ -624,7 +716,8 @@
   function startOnline() {
     if (mode !== 'host' || !G.canStart(players.length)) return;
     me = 0;
-    game = G.createDealt(players.length, Math.random);
+    applyOwnJoker();
+  game = G.createDealt(players.length, Math.random);
     broadcastState(true, null);
     beginPlay();
   }
@@ -688,6 +781,7 @@
       players = m.players; me = m.me;
       var old = game;
       game = m.game;
+      if (m.start) Cards.setJokerImage(m.joker); // ホストの画像（無効・未設定なら従来の絵柄）
       if (m.start || !old) { beginPlay(m.sortMs); return; }
       if (m.clear && old.phase === 'sort' && !clearing) { stopSortTimers(); clearing = true; playClear(m.clear); return; }
       var ev = m.ev;
