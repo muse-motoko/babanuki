@@ -16,7 +16,7 @@
 <meta name="twitter:image" content="https://muse-motoko.github.io/babanuki/ogp.png">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; background: #0d2b1e; color: #fff; display: flex; flex-direction: column; align-items: center; }
+  body { overflow-x: clip; margin: 0; min-height: 100vh; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; background: #0d2b1e; color: #fff; display: flex; flex-direction: column; align-items: center; }
   header { padding: 10px 12px 0; text-align: center; }
   h1 { margin: 0; font-size: 1.2rem; }
   #message { margin: 8px auto; padding: 10px 16px; max-width: 92vw; background: rgba(0,0,0,.55); border: 2px solid #ffd54a; border-radius: 999px; font-weight: bold; text-align: center; }
@@ -32,10 +32,10 @@
   #table::before { content: ""; position: absolute; inset: 9%; border-radius: 50% / 46%; border: 2px dashed rgba(255,255,255,.18); pointer-events: none; }
   #table::after { content: "♠ ♥ ♣ ♦"; position: absolute; left: 50%; top: 46%; transform: translate(-50%,-50%); font-size: clamp(1rem, 4vw, 1.8rem); letter-spacing: .4em; color: rgba(255,255,255,.12); pointer-events: none; }
   .seat { position: absolute; width: 0; height: 0; }
-  .seat .name { position: absolute; left: 0; top: 0; transform: translate(-50%, 0); white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-size: .8rem; background: rgba(0,0,0,.55); border: 2px solid transparent; z-index: 50;  pointer-events: none;}
- /* 名前・枚数表示は見た目だけ。入力は必ず下のカードが受ける。引ける席は他席の扇より前面に出す */
- .seat.pickable { z-index: 20; }
- .seat .fan, .seat .card { pointer-events: auto; }
+  .seat .name { position: absolute; left: 0; top: 0; transform: translate(-50%, 0); white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-size: .8rem; background: rgba(0,0,0,.55); border: 2px solid transparent; z-index: 50; pointer-events: none; }
+  /* 名前・枚数表示は見た目だけ。入力は必ず下のカードが受ける。引ける席は他席の扇より前面に出す */
+  .seat.pickable { z-index: 20; }
+  .seat .fan, .seat .card { pointer-events: auto; }
   .seat.me .name { top: auto; bottom: -34px; }
   /* 誰の番か：席の光（脈動するリング） */
   .seat.active .name { background: #ffd54a; color: #3a2a00; border-color: #fff; box-shadow: 0 0 14px 5px rgba(255,213,74,.9); }
@@ -82,7 +82,11 @@
   #result li.me { text-decoration: underline; }
   #result .row { display: flex; gap: 8px; justify-content: center; }
   /* スマホ幅：自分の扇型手札がテーブル下の「トップへ戻る」に重ならないよう余白を足す */
-  @media (max-width: 600px) { #table { margin-bottom: 96px; } .controls { position: relative; z-index: 60; } }
+  @media (max-width: 600px) { #table { margin-bottom: 96px; } .controls { position: relative; z-index: 60; } body.sorting .seat.me .card { --cw: clamp(40px, 11.5vw, 70px); } }
+  /* そろえる時間は手札が多く扇が下へ広がる：余白を増やし、ボタンを前面に出す */
+  .controls { position: relative; z-index: 60; }
+  body.sorting #table { margin-bottom: 120px; }
+  @media (max-width: 600px) { body.sorting #table { margin-bottom: 130px; } }
   /* S6 演出 */
   .fly { position: fixed; z-index: 90; pointer-events: none; border-radius: 7%; background: #fff; box-shadow: 0 10px 22px rgba(0,0,0,.55); will-change: transform; }
   .fly svg { width: 100%; height: 100%; display: block; border-radius: 7%; }
@@ -113,7 +117,21 @@
   #notice .box { width: min(92vw, 360px); padding: 22px; background: #14392a; border: 3px solid #ff8a8a; border-radius: 16px; text-align: center; }
   #notice p { margin: 0 0 16px; font-size: 1.1rem; font-weight: bold; }
   #sound { padding: 4px 12px; font-size: .8rem; margin-top: 6px; }
-  @media (prefers-reduced-motion: reduce) { .dealing .card, .seat.loser .fan, #result .box { animation: none; } }
+  /* 並べ替え・そろえる時間 */
+  .seat.me .card { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  .seat.me .card.sel { translate: 0 -22px; outline: 3px solid #7fe3ff; box-shadow: 0 0 12px 3px rgba(127,227,255,.9), 0 4px 8px rgba(0,0,0,.5); }
+  .seat.me .card.drag { transition: none; cursor: grabbing; filter: drop-shadow(0 10px 12px rgba(0,0,0,.6)); }
+  .seat.me .card.drop { outline: 3px dashed #7fe3ff; }
+  .card.glow { animation: glowout 1.1s ease-in forwards; z-index: 40; }
+  @keyframes glowout {
+    0% { filter: brightness(1); opacity: 1; }
+    30% { filter: brightness(1.5) drop-shadow(0 0 10px #fff3a0) drop-shadow(0 0 18px #ffd54a); opacity: 1; scale: 1.12; }
+    65% { filter: brightness(1.7) drop-shadow(0 0 12px #fff3a0); opacity: 1; scale: 1.12; translate: 0 -8px; }
+    100% { filter: brightness(2); opacity: 0; scale: .5; translate: 0 -40px; }
+  }
+  #hint { margin: 0 auto 6px; max-width: 92vw; font-size: .75rem; color: #9fc; text-align: center; }
+  #skip { margin-right: 8px; }
+  @media (prefers-reduced-motion: reduce) { .dealing .card, .seat.loser .fan, #result .box { animation: none; } .card.glow { animation: none; opacity: .3; } }
 </style>
 </head>
 <body>
@@ -152,8 +170,9 @@
 <section id="play" class="hidden">
   <div id="message" role="status" aria-live="polite"></div>
   <div id="log" aria-live="polite"></div>
+  <div id="hint">自分の札は、ドラッグ（またはタップで選んで入れたい位置の札をタップ）で並べ替えられます</div>
   <div id="table"></div>
-  <div class="controls"><button id="quit" type="button" class="sub">トップへ戻る</button></div>
+  <div class="controls"><button id="skip" type="button" class="hidden">そろえた！はじめる</button><button id="quit" type="button" class="sub">トップへ戻る</button></div>
 </section>
 
 <div id="banner" class="hidden" aria-hidden="true"></div>
@@ -182,6 +201,10 @@
   var $ = function (id) { return document.getElementById(id); };
   var tableEl = $('table'), msgEl = $('message'), logEl = $('log');
   var game = null, players = [], me = 0, busy = false, timer = null, session = 0, lastCount = 3;
+  // 「そろえる時間」と並べ替え
+  var SORT_MS = 10000, CLEAR_MS = 1300;
+  var sortEnd = 0, sortTimer = null, sortTick = null, clearing = false, animating = false, pendingRender = false;
+  var selKey = null, drag = null;
   // オンライン：mode = null（CPU戦）/ 'host' / 'guest'。ホストが正本を持つスター型
   var PEER_SRC = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
   var mode = null, peer = null, hostConn = null, connecting = false, roomPass = '', netTimer = null;
@@ -193,22 +216,33 @@
   }
   function who(i) { return i === me ? 'あなた' : players[i].name + 'さん'; }
 
+  function cardKey(c) { return c.suit + ':' + c.rank; }
   function fanHTML(hand, mine) {
     var lay = T.fanLayout(hand.length, mine ? { step: 8, maxSpread: 80, radius: 240 } : { step: 6, maxSpread: 50, radius: 150 });
     return lay.map(function (p, i) {
       var t = 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px) rotate(' + p.angle.toFixed(1) + 'deg)';
-      return '<div class="card" data-i="' + i + '" style="--t:' + t + ';--n:' + i + ';transform:' + t + ';z-index:' + p.z + '">' +
+      var sel = mine && selKey !== null && hand[i] && cardKey(hand[i]) === selKey ? ' sel' : '';
+      return '<div class="card' + sel + '" data-i="' + i + '" style="--t:' + t + ';--n:' + i + ';transform:' + t + ';z-index:' + p.z + '">' +
         (mine ? Cards.cardSVG(hand[i]) : Cards.backSVG()) + '</div>';
     }).join('');
   }
 
   function render() {
+    // 捨てる演出中・ドラッグ中は DOM を作り直さない（終わってから描く）
+    if (clearing || (drag && drag.moved)) { pendingRender = true; return; }
+    pendingRender = false;
+    var sorting = game.phase === 'sort';
     var over = game.loser !== null;
-    var myTurn = !over && game.turn === me;
-    var target = over ? null : G.nextActive(game, game.turn);
+    var myTurn = !over && !sorting && game.turn === me;
+    var target = (over || sorting) ? null : G.nextActive(game, game.turn);
+    if (selKey !== null && !(game.hands[me] || []).some(function (c) { return cardKey(c) === selKey; })) selKey = null;
     document.body.classList.toggle('wait', !myTurn);
+    document.body.classList.toggle('sorting', sorting);
     msgEl.classList.toggle('wait', !myTurn);
-    if (!over && game.finished.indexOf(me) >= 0) {
+    $('skip').classList.toggle('hidden', !(sorting && mode !== 'guest'));
+    if (sorting) {
+      msgEl.textContent = sortMsg();
+    } else if (!over && game.finished.indexOf(me) >= 0) {
       msgEl.textContent = 'あなたは' + (game.finished.indexOf(me) + 1) + '位で上がりました。残りの対戦を見守ってください';
     } else {
       msgEl.textContent = T.instruction({ players: players, me: me, turn: over ? 0 : game.turn, target: target, finished: over });
@@ -305,8 +339,10 @@
     var involved = r.player === me || r.from === me;
     logEl.textContent = describe(r);
     S.play('flip');
+    animating = true;
     flyCard(srcEl, seatEl(drawer), involved ? r.card : null, function () {
       if (s !== session) return;
+      animating = false;
       render();
       var delay = 0;
       if (r.pair) { pairEffect(drawer, involved ? r.card : null); S.play('pair'); delay = 350; }
@@ -334,7 +370,7 @@
   // 手番が CPU なら少し待って引く。自分なら入力待ち
   function next() {
     clearTimeout(timer);
-    if (mode === 'guest' || game.loser !== null || !players[game.turn].cpu) { busy = false; return; }
+    if (mode === 'guest' || game.loser !== null || game.phase === 'sort' || !players[game.turn].cpu) { busy = false; return; }
     busy = true;
     var s = session;
     timer = setTimeout(function () {
@@ -344,7 +380,7 @@
   }
 
   tableEl.addEventListener('click', function (e) {
-    if (busy || !game || game.loser !== null || game.turn !== me) return;
+    if (busy || !game || game.loser !== null || game.phase === 'sort' || game.turn !== me) return;
     var card = e.target.closest ? e.target.closest('.seat.pickable .card') : null;
     if (!card) return;
     busy = true;
@@ -370,23 +406,145 @@
     ['top', 'lobby', 'play'].forEach(function (k) { $(k).classList.toggle('hidden', k !== id); });
   }
   function resetPlay() {
-    session++; clearTimeout(timer); clearTimeout(bannerTimer); $('banner').className = 'hidden';
+    session++; clearTimeout(timer); clearTimeout(bannerTimer); stopSortTimers();
+    clearing = false; animating = false; pendingRender = false; drag = null; selKey = null; $('skip').classList.add('hidden'); $('banner').className = 'hidden';
     $('result').classList.add('hidden');
     document.body.classList.remove('wait');
   }
 
   // 配り終えた game / players を卓に出して開始（CPU戦・ホスト・ゲスト共通）
-  function beginPlay() {
+  function beginPlay(sortMs) {
     resetPlay();
     busy = false;
     show('play');
-    logEl.textContent = 'ペアは自動で捨てました。ジョーカーを最後まで持っていたら負けです';
     S.play('deal');
     tableEl.classList.add('dealing');
-    render();
+    if (game.phase === 'sort') {
+      logEl.textContent = '札が配られました。そろえる時間です。時間になるとペアが捨てられます';
+      startSort(sortMs);
+    } else {
+      logEl.textContent = 'ペアは自動で捨てました。ジョーカーを最後まで持っていたら負けです';
+      render();
+    }
     setTimeout(function () { tableEl.classList.remove('dealing'); }, 1200);
+    if (game.phase === 'sort') return;
     if (game.loser !== null) showResult(); else next();
   }
+
+  // ---- 配布直後の「そろえる時間」 ----
+  function stopSortTimers() { clearTimeout(sortTimer); clearInterval(sortTick); sortTimer = sortTick = null; }
+  function sortMsg() {
+    var left = Math.max(0, Math.ceil((sortEnd - Date.now()) / 1000));
+    return '配られた札です。並べ替えてそろえましょう（' + (left > 0 ? 'あと' + left + '秒でペアを捨てます' : 'まもなくペアを捨てます') + '）';
+  }
+  function startSort(ms) {
+    stopSortTimers();
+    sortEnd = Date.now() + (ms || SORT_MS);
+    render();
+    sortTick = setInterval(function () { if (game && game.phase === 'sort' && !clearing) msgEl.textContent = sortMsg(); }, 250);
+    if (mode !== 'guest') { var s = session; sortTimer = setTimeout(function () { if (s === session) endSort(); }, ms || SORT_MS); }
+  }
+  // ホスト／CPU戦：初期ペアを除去して本編へ。除去される札を光らせてから消す
+  function endSort() {
+    if (!game || game.phase !== 'sort' || clearing) return;
+    stopSortTimers();
+    clearing = true;
+    var removed = G.finishDeal(game);
+    if (mode === 'host') eachGuest(function (p, i) {
+      send(p.conn, { t: 'state', start: false, players: pubPlayers(), me: i, game: G.viewFor(game, i), ev: null, clear: removed });
+    });
+    playClear(removed);
+  }
+  function playClear(removed) {
+    var s = session, n = 0;
+    $('skip').classList.add('hidden');
+    removed.forEach(function (idxs, i) {
+      idxs.forEach(function (k) { var el = cardEl(i, k); if (el) { el.classList.add('glow'); n++; } });
+    });
+    logEl.textContent = n ? 'ペアになった札が光って捨てられます' : 'ペアはありませんでした';
+    if (n) { S.play('pair'); bannerShow('ペアを捨てます！'); }
+    setTimeout(function () {
+      if (s !== session) return;
+      clearing = false;
+      logEl.textContent = 'ペアを捨てました。ジョーカーを最後まで持っていたら負けです';
+      render();
+      if (game.loser !== null) { busy = true; showResult(); } else next();
+    }, n ? (reduced ? 500 : CLEAR_MS) : 300);
+  }
+
+  // ---- 自分の手札の並べ替え（ドラッグ／タップ選択） ----
+  function canSort() {
+    return !!game && game.loser === null && !animating && !clearing && game.finished.indexOf(me) < 0 &&
+      (game.hands[me] || []).length > 1 && $('result').classList.contains('hidden');
+  }
+  function myCards() { var s = seatEl(me); return s ? Array.prototype.slice.call(s.querySelectorAll('.card')) : []; }
+  function nearestIndex(x, skip) {
+    var best = -1, bd = Infinity;
+    myCards().forEach(function (el) {
+      var i = Number(el.getAttribute('data-i'));
+      if (i === skip) return;
+      var r = el.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - x);
+      if (d < bd) { bd = d; best = i; }
+    });
+    return best;
+  }
+  // key の札を to の位置へ。ホスト／CPU戦は正本を直接更新して全員へ、ゲストはホストへ依頼する
+  function commitMove(key, to) {
+    var hand = game.hands[me], from = -1;
+    hand.forEach(function (c, i) { if (cardKey(c) === key) from = i; });
+    if (from < 0 || to < 0 || to >= hand.length || from === to) { render(); return; }
+    var order = G.moveItem(hand, from, to);
+    if (mode === 'guest') {
+      game.hands[me] = order;
+      send(hostConn, { t: 'order', order: order.map(function (c) { return { rank: c.rank, suit: c.suit }; }) });
+    } else {
+      G.setOrder(game, me, order);
+      if (mode === 'host') broadcastState(false, null);
+    }
+    S.play('flip');
+    render();
+  }
+  tableEl.addEventListener('pointerdown', function (e) {
+    if (e.button > 0 || !canSort()) return;
+    var c = e.target.closest ? e.target.closest('.seat.me .card') : null;
+    if (!c) return;
+    var i = Number(c.getAttribute('data-i'));
+    drag = { i: i, key: cardKey(game.hands[me][i]), el: c, x0: e.clientX, y0: e.clientY, moved: false, id: e.pointerId };
+    try { c.setPointerCapture(e.pointerId); } catch (err) { /* 無視 */ }
+  });
+  tableEl.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.moved) {
+      if (Math.sqrt(dx * dx + dy * dy) < 8) return;
+      drag.moved = true;
+      drag.el.classList.add('drag');
+      drag.el.style.zIndex = 999;
+    }
+    drag.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) ' + drag.el.style.getPropertyValue('--t');
+    var near = nearestIndex(e.clientX, drag.i);
+    myCards().forEach(function (el) { el.classList.toggle('drop', Number(el.getAttribute('data-i')) === near); });
+    e.preventDefault();
+  });
+  function endDrag(e, cancel) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var d = drag; drag = null;
+    if (d.moved) {
+      var to = cancel ? -1 : nearestIndex(e.clientX, d.i);
+      selKey = null;
+      if (to >= 0 && canSort()) commitMove(d.key, to); else render();
+      return;
+    }
+    if (cancel) return;
+    // タップ：1回目で選ぶ、2回目に別の札をタップするとその位置へ入れる
+    if (selKey === null) selKey = d.key;
+    else if (selKey === d.key) selKey = null;
+    else { var k = selKey; selKey = null; commitMove(k, d.i); return; }
+    render();
+  }
+  tableEl.addEventListener('pointerup', function (e) { endDrag(e, false); });
+  tableEl.addEventListener('pointercancel', function (e) { endDrag(e, true); });
+  $('skip').addEventListener('click', function () { if (mode !== 'guest') endSort(); });
 
   function startGame(count) {
     closeNet();
@@ -395,7 +553,7 @@
     players = [{ name: nick, cpu: false }];
     for (var i = 0; i < count; i++) players.push({ name: CPU_NAMES[i], cpu: true });
     me = 0;
-    game = G.createGame(players.length, Math.random);
+    game = G.createDealt(players.length, Math.random);
     beginPlay();
   }
 
@@ -440,7 +598,7 @@
   // r が null なら演出なしの同期。start なら配り直し
   function broadcastState(start, r, index) {
     eachGuest(function (p, i) {
-      send(p.conn, { t: 'state', start: !!start, players: pubPlayers(), me: i, game: G.viewFor(game, i), ev: r ? G.eventFor(r, index, i) : null });
+      send(p.conn, { t: 'state', start: !!start, players: pubPlayers(), me: i, game: G.viewFor(game, i), ev: r ? G.eventFor(r, index, i) : null, sortMs: start ? SORT_MS : 0 });
     });
   }
 
@@ -466,7 +624,7 @@
   function startOnline() {
     if (mode !== 'host' || !G.canStart(players.length)) return;
     me = 0;
-    game = G.createGame(players.length, Math.random);
+    game = G.createDealt(players.length, Math.random);
     broadcastState(true, null);
     beginPlay();
   }
@@ -485,7 +643,12 @@
         if (at < 0) at = players.length;
         players.splice(at, 0, pl);
         lobbyChanged();
-      } else if (m.t === 'draw' && pl && game && game.loser === null && !inLobby()) {
+      } else if (m.t === 'order' && pl && game && !inLobby()) {
+        // 並べ替え：札の集合が一致するときだけ正本に反映して全員へ。食い違えば（引かれた直後など）正本を返す
+        var oi = players.indexOf(pl);
+        if (G.setOrder(game, oi, m.order)) { broadcastState(false, null); if (!animating) render(); }
+        else send(c, { t: 'state', start: false, players: pubPlayers(), me: oi, game: G.viewFor(game, oi), ev: null });
+      } else if (m.t === 'draw' && pl && game && game.loser === null && game.phase !== 'sort' && !inLobby()) {
         var idx = players.indexOf(pl), n = Number(m.index);
         var from = G.nextActive(game, game.turn);
         if (game.turn === idx && !pl.cpu && Number.isInteger(n) && n >= 0 && n < game.hands[from].length) doDraw(n);
@@ -501,7 +664,7 @@
       pl.cpu = true; pl.conn = null;
       logEl.textContent = pl.name + 'さんが切断しました。CPUが引き継ぎます';
       broadcastState(false, null);
-      if (game && game.loser === null && game.turn === idx) next();
+      if (game && game.loser !== null && game.turn === idx) next();
     });
   }
   function inLobby() { return !$('lobby').classList.contains('hidden'); }
@@ -525,9 +688,10 @@
       players = m.players; me = m.me;
       var old = game;
       game = m.game;
-      if (m.start || !old) { beginPlay(); return; }
+      if (m.start || !old) { beginPlay(m.sortMs); return; }
+      if (m.clear && old.phase === 'sort' && !clearing) { stopSortTimers(); clearing = true; playClear(m.clear); return; }
       var ev = m.ev;
-      if (!ev) { render(); busy = false; return; }
+      if (!ev) { if (!animating) render(); busy = false; return; }
       present(ev, cardEl(ev.from, ev.index), ev.player);
     }
   }
