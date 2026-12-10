@@ -664,10 +664,10 @@
       pl.cpu = true; pl.conn = null;
       logEl.textContent = pl.name + 'さんが切断しました。CPUが引き継ぎます';
       broadcastState(false, null);
-      if (game && game.loser !== null && game.turn === idx) next();
+      if (game && game.loser === null && game.turn === idx) next();
     });
   }
-  function inLobby() { return !$('lobby').classList.contains('hidden'); }
+  function inLobby() { return !$('lo=by').classList.contains('hidden'); }
 
   function hostLeft() {
     closeNet();
