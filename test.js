@@ -497,6 +497,33 @@ test('T-014 index.html：そろえる時間・並べ替えの仕組みがある'
   ['createDealt', 'finishDeal', 'endSort', 'playClear', 'commitMove', "t === 'order'", 'pointerdown', 'id="skip"'].forEach(k => assert.ok(html.includes(k), k));
 });
 
+// ---- T-014 ジョーカー画像 ----
+const PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+test('T-014 ジョーカー画像：未設定は従来の絵柄、設定すると枠と JOKER 索引を残して画像をはめ込む', () => {
+  C.setJokerImage(null);
+  const def = C.jokerSVG();
+  assert.ok(!def.includes('<image') && def.includes('jk-bg'));
+  assert.strictEqual(C.setJokerImage(PX), true);
+  const j = C.cardSVG({ suit: 'J', rank: 0 });
+  assert.ok(j.includes('<image') && j.includes(PX) && j.includes('data-joker="1"'));
+  assert.ok(j.includes('JOKER') && j.includes('stroke="#e8b923"'), '枠と索引が残る');
+  const a = C.JOKER_IMAGE_AREA; assert.ok(Math.abs(a.w / a.h - 5 / 7) < 0.02, '5:7');
+  assert.ok(C.jokerSVG(null) === def && C.jokerSVG(PX) === j, 'プレビュー用の引数');
+  C.setJokerImage(null);
+  assert.strictEqual(C.jokerSVG(), def, '元に戻す');
+});
+test('T-014 ジョーカー画像：不正な値（他形式・スクリプト・巨大）は受け付けない', () => {
+  ['', null, 123, 'http://example.com/a.png', 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+    'data:image/png;base64,AAAA" onload="x', 'data:image/png;base64,' + 'A'.repeat(300001)].forEach(v => {
+    assert.strictEqual(C.setJokerImage(v), false);
+    assert.strictEqual(C.getJokerImage(), null);
+  });
+});
+test('T-014 index.html：ロビーの設定UI・縮小・保存・開始時の送信がある', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  ['accept="image/*"', 'canvas', 'localStorage', '元に戻す', 'm.joker = myJoker', 'Cards.setJokerImage(m.joker)', 'jset-slot'].forEach(k => assert.ok(html.includes(k), k));
+});
+
 (async () => {
   for (const [name, fn] of queue) {
     try { await fn(); pass++; console.log('ok   ' + name); }
