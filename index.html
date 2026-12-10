@@ -165,8 +165,8 @@
     <label for="cpus">CPUの人数（あいことば不要・1人で遊べます）</label>
     <select id="cpus"><option value="1">1人</option><option value="2">2人</option><option value="3" selected>3人</option><option value="4">4人</option><option value="5">5人</option><option value="6">6人</option><option value="7">7人</option></select>
     <div class="row"><button id="cpu" type="button">CPUと対戦</button></div>
-  <div class="jset-slot" data-where="top"></div>
   </div>
+  <div class="jset-slot" data-where="top"></div>
 </section>
 
 <section id="lobby" class="hidden">
@@ -224,7 +224,7 @@
   var PEER_SRC = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
   var mode = null, peer = null, hostConn = null, connecting = false, roomPass = '', netTimer = null;
 
-  
+
   // ---- ジョーカーの画像設定（端末内だけで処理。外部へは送らない） ----
   var JOKER_KEY = 'babanuki.jokerImage', JOKER_MAX_BYTES = 200 * 1024, JOKER_LONG = 512, FILE_MAX = 20 * 1024 * 1024;
   var store = (function () { try { return window.localStorage; } catch (e) { return null; } })();
@@ -233,7 +233,7 @@
   function applyOwnJoker() { Cards.setJokerImage(myJoker); }
   applyOwnJoker();
   var jsets = [];
-  function jokerNote() { return mode === 'guest' ? 'この部屋ではホストの画像が使われます。ここで選んだ画像は、あなたがホストの時に使います。' : '設定した画像がジョーカーに使われます。'; }
+  function jokerNote() { return mode === 'guest' ? 'この部屋ではホストの画像が使われます。ここで選んだ画像は、あなたがホストの時に使います。' : '設定した画像がジョーカーになります（ホストの画像が全員に使われます）。'; }
   function refreshJset() {
     jsets.forEach(function (j) {
       j.prev.innerHTML = Cards.jokerSVG(myJoker || null);
@@ -245,7 +245,7 @@
   function saveJoker(u) {
     myJoker = u;
     var kept = true;
-    try { if (store) { if (u) store.setItem(JOKER_KEY, u); else store.removeItem(JOKER_KEY); } else kept = false; } catch (e) { kept = false; }
+    try { if (store) { if (u) store.setItem(JOKER_KEY, u); else store.removeItem(JOKER_KEY); } else kept = !u; } catch (e) { kept = false; }
     if (mode !== 'guest') applyOwnJoker();
     refreshJset();
     jokerError(u && !kept ? '保存できませんでした（今回だけ使えます）' : '');
