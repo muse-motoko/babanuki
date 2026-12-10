@@ -218,7 +218,39 @@
     return defs + o;
   }
 
-  function jokerSVG() {
+  // ---- ジョーカーのカスタム画像 ----
+  // 受け付けるのは data URL（jpeg/png/webp）だけ。SVG へ埋め込むので形式と長さを厳密に検査する
+  var JOKER_IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/;
+  var JOKER_IMG_MAX = 300000; // 文字数の上限（目安 200KB の画像の base64 に余裕を足した値）
+  var jokerImage = null;
+  var IMG = { x: 18, y: 25, w: 214, h: 300 }; // 絵柄のはめ込み枠（約 5:7）
+  function validJokerImage(u) { return typeof u === 'string' && u.length <= JOKER_IMG_MAX && JOKER_IMG_RE.test(u); }
+  function setJokerImage(u) { jokerImage = validJokerImage(u) ? u : null; return jokerImage !== null; }
+  function getJokerImage() { return jokerImage; }
+
+  // 枠（金縁）と四隅の「JOKER」索引は従来のまま、絵柄の部分だけ画像にする
+  function jokerImageBody(img) {
+    var o = '<defs><clipPath id="jk-img-clip"><rect x="' + IMG.x + '" y="' + IMG.y + '" width="' + IMG.w + '" height="' + IMG.h + '" rx="8"/></clipPath></defs>';
+    o += '<rect x="10" y="10" width="' + (W - 20) + '" height="' + (H - 20) + '" rx="10" fill="#fff4a8" stroke="' + GOLD + '" stroke-width="4"/>';
+    o += '<g clip-path="url(#jk-img-clip)"><rect x="' + IMG.x + '" y="' + IMG.y + '" width="' + IMG.w + '" height="' + IMG.h + '" fill="#eee"/>' +
+      '<image data-joker-image="1" href="' + img + '" x="' + IMG.x + '" y="' + IMG.y + '" width="' + IMG.w + '" height="' + IMG.h + '" preserveAspectRatio="xMidYMid slice"/></g>';
+    o += '<rect x="' + IMG.x + '" y="' + IMG.y + '" width="' + IMG.w + '" height="' + IMG.h + '" rx="8" fill="none" stroke="#fff" stroke-width="2.5"/>';
+    o += '<rect x="16" y="16" width="' + (W - 32) + '" height="' + (H - 32) + '" rx="8" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 4"/>';
+    // 中央下の札：誰が見てもジョーカーと分かるように
+    o += '<g transform="translate(125 300)"><rect x="-44" y="-15" width="88" height="28" rx="14" fill="#b3157a" stroke="#fff" stroke-width="2.5"/>' +
+      '<text x="0" y="6" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="18" fill="#fff" letter-spacing="1">JOKER</text></g>';
+    var idx = '<g><text x="0" y="0" transform="rotate(90)" font-family="Georgia, serif" font-weight="bold" font-size="17" fill="#b3157a" stroke="#fff" stroke-width="3" paint-order="stroke" letter-spacing="1">JOKER</text>' +
+      '<path transform="translate(-2 -26) scale(1.2)" d="M0,-10 L3,-3 L10,-3 L4.5,2 L6.5,9 L0,5 L-6.5,9 L-4.5,2 L-10,-3 L-3,-3Z" fill="#ffd23a" stroke="#b3157a" stroke-width="1.2"/></g>';
+    o += '<g transform="translate(34 70)">' + idx + '</g><g transform="translate(' + (W - 34) + ' ' + (H - 70) + ') rotate(180)">' + idx + '</g>';
+    return o;
+  }
+
+  // img を渡すとその画像で描く（ロビーのプレビュー用）。省略時は現在設定中の画像
+  function jokerSVG(img) {
+    var u = img === undefined ? jokerImage : (validJokerImage(img) ? img : null);
+    if (u) {
+      return frame(faceBase() + jokerImageBody(u), ' data-joker="1" data-suit="J" data-rank="0" data-custom="1"');
+    }
     return frame('<rect x="2" y="2" width="' + (W - 4) + '" height="' + (H - 4) + '" rx="14" fill="#fffef9" stroke="#555" stroke-width="3"/>' +
       jokerBody(), ' data-joker="1" data-suit="J" data-rank="0"');
   }
@@ -270,5 +302,5 @@
     return frame(defs + body, ' data-back="1"');
   }
 
-  return { WIDTH: W, HEIGHT: H, ASPECT: W / H, LAYOUT: LAYOUT, pipsOf: pipsOf, rankLabel: rankLabel, cardSVG: cardSVG, jokerSVG: jokerSVG, backSVG: backSVG };
+  return { WIDTH: W, HEIGHT: H, ASPECT: W / H, LAYOUT: LAYOUT, pipsOf: pipsOf, rankLabel: rankLabel, cardSVG: cardSVG, jokerSVG: jokerSVG, setJokerImage: setJokerImage, getJokerImage: getJokerImage, validJokerImage: validJokerImage, JOKER_IMAGE_AREA: IMG, backSVG: backSVG };
 });
