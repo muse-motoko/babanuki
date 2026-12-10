@@ -426,6 +426,15 @@ test('S7 index.html：PeerJS（CDN）・ロビー・ホスト退出表示・CPU�
   assert.ok(/<script src="game\.js">/.test(html));
 });
 
+test('S8 名前ラベル・光のリングは入力を妨げない（pointer-events:none）／引ける席は前面', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  const rule = sel => { const m = html.match(new RegExp(sel.replace(/[.*+?^${}()|[\\]]/g, '\\$&') + '\\s*\\{([^}]*)\\}')); return m ? m[1] : ''; };
+  assert.ok(/pointer-events:\s*none/.test(rule('.seat .name')), '.name');
+  assert.ok(/pointer-events:\s*none/.test(rule('.seat.active::before')), 'リング');
+  assert.ok(/pointer-events:\s*none/.test(rule('.card::after')), 'カードの影');
+  assert.ok(/z-index:\s*\d+/.test(rule('.seat.pickable')), 'pickable 前面');
+});
+
 (async () => {
   for (const [name, fn] of queue) {
     try { await fn(); pass++; console.log('ok   ' + name); }
