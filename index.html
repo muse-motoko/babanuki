@@ -717,7 +717,7 @@
     if (mode !== 'host' || !G.canStart(players.length)) return;
     me = 0;
     applyOwnJoker();
-  game = G.createDealt(players.length, Math.random);
+    game = G.createDealt(players.length, Math.random);
     broadcastState(true, null);
     beginPlay();
   }
