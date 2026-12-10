@@ -57,16 +57,62 @@
     return { hand: rest, removed: removed };
   }
 
-  // ゲーム開始。初期ペア除去と、その時点で0枚の人の上がり判定まで行う
-  function createGame(players, rng) {
-    var hands = deal(shuffle(createDeck(), rng), players).map(function (h) {
-      return removePairs(h).hand;
+  // 配り終えた直後（初期ペア除去「前」）の状態。phase='sort' の間は引けず、並べ替えだけできる
+  function createDealt(players, rng) {
+    var hands = deal(shuffle(createDeck(), rng), players);
+    return { hands: hands, finished: [], turn: -1, loser: null, phase: 'sort' };
+  }
+
+  // 「そろえる時間」の終わり：各自の（並べ替え後の）手札から初期ペアを除去し、本編へ。
+  // 戻り値は各人の「捨てられた札の位置（除去前の手札での添字）」
+  function finishDeal(st) {
+    var removedIdx = st.hands.map(function (h, i) {
+      var r = removePairs(h);
+      var gone = [];
+      h.forEach(function (c, k) { if (r.hand.indexOf(c) < 0) gone.push(k); });
+      st.hands[i] = r.hand;
+      return gone;
     });
-    var st = { hands: hands, finished: [], turn: 0, loser: null };
-    hands.forEach(function (h, i) { if (h.length === 0) st.finished.push(i); });
+    st.phase = null;
+    st.hands.forEach(function (h, i) { if (h.length === 0) st.finished.push(i); });
     st.turn = nextActive(st, -1);
     checkEnd(st);
+    return removedIdx;
+  }
+
+  // ゲーム開始（一気に）。初期ペア除去と、その時点で0枚の人の上がり判定まで行う
+  function createGame(players, rng) {
+    var st = createDealt(players, rng);
+    finishDeal(st);
     return st;
+  }
+
+  // 手札の並べ替え：order は「新しい並びの札」。いまの手札と中身（札の集合）が一致するときだけ反映する
+  function sameKey(c) { return c.suit + ':' + c.rank; }
+  function setOrder(st, p, order) {
+    var cur = st.hands[p];
+    if (!cur || !Array.isArray(order) || order.length !== cur.length) return false;
+    var pool = {};
+    cur.forEach(function (c) { pool[sameKey(c)] = c; });
+    var out = [], seen = {};
+    for (var i = 0; i < order.length; i++) {
+      var o = order[i];
+      if (!o || typeof o !== 'object') return false;
+      var k = sameKey(o);
+      if (!pool[k] || seen[k]) return false;
+      seen[k] = true;
+      out.push(pool[k]);
+    }
+    st.hands[p] = out;
+    return true;
+  }
+
+  // 添字 from の札を to の位置へ動かした並びを返す（元は変えない）
+  function moveItem(arr, from, to) {
+    var a = arr.slice();
+    if (!(from >= 0 && from < a.length && to >= 0 && to < a.length)) return a;
+    a.splice(to, 0, a.splice(from, 1)[0]);
+    return a;
   }
 
   function isActive(st, p) { return st.finished.indexOf(p) < 0; }
@@ -93,6 +139,7 @@
   // 現在の手番の人が、隣（次の未上がりの人）から index 番目の札を引く
   function draw(st, index) {
     if (st.loser !== null) throw new Error('game is over');
+    if (st.phase === 'sort') throw new Error('dealing phase');
     var me = st.turn;
     var from = nextActive(st, me);
     var src = st.hands[from];
@@ -169,7 +216,7 @@
       hands: st.hands.map(function (h, i) {
         return i === idx ? h.map(function (c) { return { rank: c.rank, suit: c.suit }; }) : h.map(function () { return null; });
       }),
-      finished: st.finished.slice(), turn: st.turn, loser: st.loser
+      finished: st.finished.slice(), turn: st.turn, loser: st.loser, phase: st.phase || null
     };
   }
 
@@ -188,6 +235,7 @@
     viewFor: viewFor, eventFor: eventFor,
     JOKER_RANK: JOKER_RANK, isJoker: isJoker,
     createDeck: createDeck, shuffle: shuffle, deal: deal, removePairs: removePairs,
+    createDealt: createDealt, finishDeal: finishDeal, setOrder: setOrder, moveItem: moveItem,
     createGame: createGame, nextActive: nextActive, draw: draw, ranking: ranking, cpuPick: cpuPick,
     normalizePassphrase: normalizePassphrase, sha256Hex: sha256Hex,
     hashPassphrase: hashPassphrase, peerIdFromPassphrase: peerIdFromPassphrase
