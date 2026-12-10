@@ -32,7 +32,10 @@
   #table::before { content: ""; position: absolute; inset: 9%; border-radius: 50% / 46%; border: 2px dashed rgba(255,255,255,.18); pointer-events: none; }
   #table::after { content: "♠ ♥ ♣ ♦"; position: absolute; left: 50%; top: 46%; transform: translate(-50%,-50%); font-size: clamp(1rem, 4vw, 1.8rem); letter-spacing: .4em; color: rgba(255,255,255,.12); pointer-events: none; }
   .seat { position: absolute; width: 0; height: 0; }
-  .seat .name { position: absolute; left: 0; top: 0; transform: translate(-50%, 0); white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-size: .8rem; background: rgba(0,0,0,.55); border: 2px solid transparent; z-index: 50; }
+  .seat .name { position: absolute; left: 0; top: 0; transform: translate(-50%, 0); white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-size: .8rem; background: rgba(0,0,0,.55); border: 2px solid transparent; z-index: 50;  pointer-events: none;}
+ /* 名前・枚数表示は見た目だけ。入力は必ず下のカードが受ける。引ける席は他席の扇より前面に出す */
+ .seat.pickable { z-index: 20; }
+ .seat .fan, .seat .card { pointer-events: auto; }
   .seat.me .name { top: auto; bottom: -34px; }
   /* 誰の番か：席の光（脈動するリング） */
   .seat.active .name { background: #ffd54a; color: #3a2a00; border-color: #fff; box-shadow: 0 0 14px 5px rgba(255,213,74,.9); }
