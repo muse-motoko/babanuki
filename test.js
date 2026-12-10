@@ -428,11 +428,73 @@ test('S7 index.html：PeerJS（CDN）・ロビー・ホスト退出表示・CPU�
 
 test('S8 名前ラベル・光のリングは入力を妨げない（pointer-events:none）／引ける席は前面', () => {
   const html = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
-  const rule = sel => { const m = html.match(new RegExp(sel.replace(/[.*+?^${}()|[\\]]/g, '\\$&') + '\\s*\\{([^}]*)\\}')); return m ? m[1] : ''; };
+  const rule = sel => { const m = html.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}')); return m ? m[1] : ''; };
   assert.ok(/pointer-events:\s*none/.test(rule('.seat .name')), '.name');
   assert.ok(/pointer-events:\s*none/.test(rule('.seat.active::before')), 'リング');
   assert.ok(/pointer-events:\s*none/.test(rule('.card::after')), 'カードの影');
   assert.ok(/z-index:\s*\d+/.test(rule('.seat.pickable')), 'pickable 前面');
+});
+
+test('T-014 createDealt：除去前の手札を配り、phase=sort の間は引けない', () => {
+  const st = G.createDealt(4, lcg(5));
+  assert.strictEqual(st.phase, 'sort');
+  assert.strictEqual(st.hands.reduce((a, h) => a + h.length, 0), 53);
+  assert.throws(() => G.draw(st, 0));
+  assert.strictEqual(G.viewFor(st, 0).phase, 'sort');
+});
+
+test('T-014 finishDeal は createGame と同じ結果になり、捨てた札の位置を返す', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const n = 2 + (seed % 6);
+    const a = G.createDealt(n, lcg(seed)), before = a.hands.map(h => h.slice());
+    const removed = G.finishDeal(a), b = G.createGame(n, lcg(seed));
+    assert.deepStrictEqual(a, b);
+    assert.strictEqual(a.phase, null);
+    before.forEach((h, i) => {
+      assert.strictEqual(removed[i].length + a.hands[i].length, h.length);
+      assert.strictEqual(removed[i].length % 2, 0);
+      assert.deepStrictEqual(h.filter((_, k) => removed[i].indexOf(k) < 0), a.hands[i]);
+    });
+  }
+});
+
+test('T-014 並べ替え：札の集合は変わらず、並び順が状態へ反映される。不正な並びは拒否', () => {
+  const st = G.createDealt(3, lcg(9));
+  const before = st.hands[0].map(c => c.suit + c.rank);
+  const order = G.moveItem(st.hands[0], 0, st.hands[0].length - 1);
+  assert.strictEqual(order.length, before.length);
+  assert.ok(G.setOrder(st, 0, JSON.parse(JSON.stringify(order))));
+  assert.deepStrictEqual(st.hands[0].map(c => c.suit + c.rank), order.map(c => c.suit + c.rank));
+  assert.deepStrictEqual(st.hands[0].map(c => c.suit + c.rank).sort(), before.slice().sort());
+  assert.deepStrictEqual(G.viewFor(st, 0).hands[0].map(c => c.suit + c.rank), order.map(c => c.suit + c.rank));
+  const keep = st.hands[0].slice();
+  assert.ok(!G.setOrder(st, 0, keep.slice(1)));
+  assert.ok(!G.setOrder(st, 0, keep.map((c, i) => i === 0 ? keep[1] : c)));
+  assert.ok(!G.setOrder(st, 0, st.hands[1]));
+  assert.ok(!G.setOrder(st, 0, null));
+  assert.deepStrictEqual(st.hands[0], keep);
+});
+
+test('T-014 並べ替え後も他人には伏せたまま。位置どおりに引ける・最後まで進む', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const rng = lcg(seed), st = G.createGame(2 + (seed % 5), rng);
+    st.hands.forEach((h, i) => G.setOrder(st, i, G.moveItem(h, 0, h.length - 1)));
+    st.hands.forEach((_, me) => {
+      const v = G.viewFor(st, me);
+      v.hands.forEach((h, i) => { if (i !== me) h.forEach(c => assert.strictEqual(c, null)); });
+    });
+    const from = G.nextActive(st, st.turn), want = st.hands[from][1];
+    const r = G.draw(st, 1);
+    assert.strictEqual(r.card, want);
+    let n = 0;
+    while (st.loser === null && n++ < 2000) G.draw(st, G.cpuPick(st, rng));
+    assert.notStrictEqual(st.loser, null);
+  }
+});
+
+test('T-014 index.html：そろえる時間・並べ替えの仕組みがある', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  ['createDealt', 'finishDeal', 'endSort', 'playClear', 'commitMove', "t === 'order'", 'pointerdown', 'id="skip"'].forEach(k => assert.ok(html.includes(k), k));
 });
 
 (async () => {
