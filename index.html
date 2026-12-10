@@ -667,7 +667,7 @@
       if (game && game.loser === null && game.turn === idx) next();
     });
   }
-  function inLobby() { return !$('lo=by').classList.contains('hidden'); }
+  function inLobby() { return !$('lobby').classList.contains('hidden'); }
 
   function hostLeft() {
     closeNet();
